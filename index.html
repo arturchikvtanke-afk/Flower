@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Живые цветы из кода</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #090909;
+    color: #ccc;
+    font-family: monospace;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    user-select: none;
+  }
+  .window {
+    width: 94vw;
+    max-width: 460px;
+    height: 76vh;
+    background: #0b0b0b;
+    border: 1px solid #2a2a2a;
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .titlebar {
+    display: flex;
+    align-items: center;
+    padding: 10px 14px;
+    background: #151515;
+    border-bottom: 1px solid #262626;
+    font-size: 13px;
+    gap: 8px;
+  }
+  .dots { display: flex; gap: 6px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; }
+  .r { background: #ff5f56; } .y { background: #ffbd2e; } .g { background: #27c93f; }
+  .fname { color: #ddd; margin-left: 4px; }
+  .live { margin-left: auto; color: #888; letter-spacing: 1px; font-size: 11px; }
+  canvas { flex: 1; width: 100%; touch-action: none; display: block; }
+  .footer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    background: #121212;
+    border-top: 1px solid #242424;
+    font-size: 11px;
+  }
+  button {
+    background: #232323;
+    color: #ddd;
+    border: 1px solid #3a3a3a;
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-family: monospace;
+    font-size: 11px;
+    cursor: pointer;
+  }
+  button:active { background: #333; }
+  .hint { color: #888; line-height: 1.25; flex: 1; }
+</style>
+</head>
+<body>
+<div class="window">
+  <div class="titlebar">
+    <div class="dots"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span></div>
+    <div class="fname">ascii_edit.py</div>
+    <div class="live">LIVE 3D</div>
+  </div>
+  <canvas id="c"></canvas>
+  <div class="footer">
+    <button id="reset">Сброс вида</button>
+    <div class="hint">Вращай пальцем · щипок = зум</div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W = 0, H = 0, dpr = window.devicePixelRatio || 1;
+
+function resize() {
+  const rect = canvas.getBoundingClientRect();
+  W = rect.width; H = rect.height;
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', resize);
+
+// Строим 3D-облако точек цветка
+const pts = [];
+function addPoint(x, y, z, color, ch) {
+  pts.push({ x, y, z, color, ch });
+}
+const chars = "01#@*+=-:.abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+// Бутон (сфера из колец)
+const headY = 0.95, headR = 0.85;
+for (let i = 0; i < 1500; i++) {
+  const u = Math.random() * 2 - 1;
+  const theta = Math.random() * Math.PI * 2;
+  const r = Math.sqrt(1 - u * u);
+  const px = r * Math.cos(theta) * headR;
+  const py = headY + u * headR * 0.92;
+  const pz = r * Math.sin(theta) * headR;
+
+  // Немного деформируем в форму бутона
+  const k = 1 + 0.08 * Math.sin(theta * 5 + py * 3);
+  const x = px * k, y = py, z = pz * k;
+
+  const bright = Math.max(0, Math.min(1, 0.45 + u * 0.45 + Math.sin(theta * 3) * 0.12));
+  let col;
+  if (bright > 0.72) col = '#ffb347';
+  else if (bright > 0.52) col = '#e6c84f';
+  else if (bright > 0.33) col = '#9aa0a6';
+  else col = '#5f6368';
+  addPoint(x, y, z, col, chars[(i + Math.floor(Math.random() * 50)) % chars.length]);
+}
+
+// Стебель
+for (let i = 0; i < 520; i++) {
+  const t = Math.random();
+  const y = 0.15 - t * 1.55;
+  const curveX = Math.sin(t * 3.2) * 0.06;
+  const radius = 0.10 * (1 - t * 0.25);
+  const a = Math.random() * Math.PI * 2;
+  const rr = Math.sqrt(Math.random()) * radius;
+  const x = curveX + Math.cos(a) * rr;
+  const z = Math.sin(a) * rr;
+  const col = t < 0.35 ? '#58d67a' : '#2f9e4f';
+  addPoint(x, y, z, col, chars[(i * 7) % chars.length]);
+}
+
+// Листья и основание
+for (let side of [-1, 1]) {
+  for (let i = 0; i < 180; i++) {
+    const t = Math.random();
+    const bx = side * (0.08 + t * 0.48);
+    const by = 0.02 + Math.sin(t * 2.4) * 0.16 - t * 0.12;
+    const bz = (Math.random() - 0.5) * 0.25 * (1 - t * 0.5);
+    const col = side > 0 ? '#4bd06b' : '#2f9647';
+    addPoint(bx + (Math.random() - 0.5) * 0.07, by + (Math.random() - 0.5) * 0.07, bz, col, chars[(i * 5) % chars.length]);
+  }
+}
+for (let i = 0; i < 140; i++) {
+  const a = Math.random() * Math.PI * 2;
+  const rr = Math.sqrt(Math.random()) * 0.3;
+  addPoint(Math.cos(a) * rr, -1.42 + (Math.random() - 0.5) * 0.14, Math.sin(a) * rr, '#b8b8b8', chars[(i * 3) % chars.length]);
+}
+
+// Управление вращением и зумом
+let rotY = 0, rotX = -0.1, zoom = 1;
+let dragging = false, lastX = 0, lastY = 0, pinchDist = 0;
+
+function getDist(t0, t1) {
+  const dx = t0.clientX - t1.clientX, dy = t0.clientY - t1.clientY;
+  return Math.hypot(dx, dy);
+}
+
+canvas.addEventListener('pointerdown', e => {
+  dragging = true; lastX = e.clientX; lastY = e.clientY;
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove', e => {
+  if (!dragging) return;
+  const dx = e.clientX - lastX, dy = e.clientY - lastY;
+  lastX = e.clientX; lastY = e.clientY;
+  rotY += dx * 0.01;
+  rotX = Math.max(-1.2, Math.min(1.2, rotX + dy * 0.008));
+});
+canvas.addEventListener('pointerup', () => dragging = false);
+canvas.addEventListener('pointercancel', () => dragging = false);
+
+canvas.addEventListener('touchmove', e => {
+  if (e.touches.length === 2) {
+    e.preventDefault();
+    const d = getDist(e.touches[0], e.touches[1]);
+    if (pinchDist) zoom = Math.max(0.6, Math.min(1.9, zoom * (d / pinchDist)));
+    pinchDist = d;
+  }
+}, { passive: false });
+canvas.addEventListener('touchend', () => { pinchDist = 0; });
+
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  zoom = Math.max(0.6, Math.min(1.9, zoom - e.deltaY * 0.001));
+}, { passive: false });
+
+document.getElementById('reset').addEventListener('click', () => {
+  rotY = 0; rotX = -0.1; zoom = 1;
+});
+
+function render() {
+  ctx.clearRect(0, 0, W, H);
+  const cx = W / 2, cy = H / 2 + 10;
+  const scale = Math.min(W, H) * 0.52 * zoom;
+  const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+  const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+
+  const projected = [];
+  for (const p of pts) {
+    // Вращение вокруг Y
+    let x = p.x * cosY - p.z * sinY;
+    let z = p.x * sinY + p.z * cosY;
+    let y = p.y;
+    // Вращение вокруг X
+    let y2 = y * cosX - z * sinX;
+    let z2 = y * sinX + z * cosX;
+
+    const dist = 3.6 - z2 * 0.65;
+    if (dist < 0.5) continue;
+    const persp = 1 / dist * 1.9;
+    const sx = cx + x * scale * persp;
+    const sy = cy - y2 * scale * persp;
+    projected.push({ sx, sy, z: z2, color: p.color, ch: p.ch });
+  }
+
+  projected.sort((a, b) => a.z - b.z);
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = 'bold 9px monospace';
+  for (const p of projected) {
+    if (p.sx < -10 || p.sx > W + 10 || p.sy < -10 || p.sy > H + 10) continue;
+    ctx.fillStyle = p.color;
+    ctx.globalAlpha = 0.45 + Math.max(0, Math.min(1, (p.z + 1.2) / 2.4)) * 0.55;
+    ctx.fillText(p.ch, p.sx, p.sy);
+  }
+  ctx.globalAlpha = 1;
+
+  if (!dragging) rotY += 0.0035;
+  requestAnimationFrame(render);
+}
+
+resize();
+render();
+</script>
+</body>
+</html>
